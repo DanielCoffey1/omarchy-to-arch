@@ -4,10 +4,10 @@ Keep this machine's Omarchy desktop, applications and shortcuts. Build an Arch L
 
 ## Run
 
-Back up personal data and have your LUKS recovery passphrase available. Sign in to GitHub CLI with access to this private repository. From a writable directory, run as your normal desktop user.
+Back up personal data and have your LUKS recovery passphrase available. Git and Bash are required. No GitHub login is needed. From a writable directory, run as your normal desktop user.
 
 ```bash
-gh repo clone DanielCoffey1/omarchy-to-arch && cd omarchy-to-arch && bash migrate.sh
+git clone https://github.com/DanielCoffey1/omarchy-to-arch.git && cd omarchy-to-arch && bash migrate.sh
 ```
 
 Review the checks and type `ARCH` to proceed. To inspect compatibility only, run `bash migrate.sh --check` in the clone. Reboot manually after success.
