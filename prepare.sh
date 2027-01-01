@@ -16,3 +16,10 @@ prepare() {
   fi
   chroot "$root" /bin/bash -s <stage.sh
 }
+
+publish_root() {
+  # Both paths are on the top-level Btrfs mount. The private mount follows
+  # the subvolume through the rename. Never replace an existing installation.
+  mv -T --no-clobber "$top/$staging" "$top/@arch-native"
+  [[ ! -e $top/$staging ]] || die 'Existing @arch-native found. No overwrite.'
+}

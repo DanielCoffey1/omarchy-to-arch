@@ -32,4 +32,6 @@ After booting, check `findmnt -no FSROOT /` for /@arch-native, `pacman-conf --re
 
 Hold Space at power-on and choose Omarchy to return to the original root. Shared home files and application data are not rolled back. To restore the old default from the migrated root, inspect /root/original-boot/loader.conf and copy it back to /boot/loader/loader.conf.
 
-The installer refuses to overwrite existing migration files. A failed run may leave a partial @arch-native with a nested .snapshots subvolume or files in /boot/arch-native. Inspect those before retrying. Never delete a mounted root. Run `bash test.sh` for syntax and menu checks.
+The installer refuses to overwrite existing migration files. Each migration saves terminal output under `$XDG_STATE_HOME/omarchy-to-arch` (default `~/.local/state/omarchy-to-arch`). Package downloads are retried once. The installation transaction runs once.
+
+Preparation uses a unique `@arch-native.staging-*` snapshot. If preparation fails, review the log, check free space and rerun `bash migrate.sh`. Retained copies consume space and may contain nested snapshots. After preparation the script renames the snapshot to `@arch-native`. A later failure may leave that name or files in /boot/arch-native. Inspect those before retrying. Never delete a mounted root. Run `bash test.sh` for syntax and menu checks.

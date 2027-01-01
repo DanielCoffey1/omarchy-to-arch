@@ -5,8 +5,22 @@ cd -- "$(dirname -- "$0")"
 die() { echo "$*" >&2; exit 1; }
 if (( EUID != 0 )); then
   [[ ${1:-} == --check || $# == 0 ]] || die 'Usage: bash migrate.sh [--check]'
-  sudo unshare -m --propagation private bash ./migrate.sh --inside "${1:-}"
-  [[ ${1:-} != --check ]] || exit 0
+  run_inside() {
+    sudo unshare -m --propagation private bash ./migrate.sh --inside "$1"
+  }
+  if [[ ${1:-} == --check ]]; then
+    run_inside --check
+    exit 0
+  fi
+  logs="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-to-arch"
+  mkdir -p "$logs"
+  log=$(mktemp "$logs/migration-$(date +%Y%m%d-%H%M%S).XXXXXXXX")
+  echo "Migration log: $log"
+  run_inside "" 2>&1 | tee "$log" || {
+    status=$?
+    echo "Migration did not finish cleanly. Review $log before retrying." >&2
+    exit "$status"
+  }
   file="$HOME/.config/omarchy/shell.json"
   if [[ -f $file && ! -L $file ]] && grep -q omarchy.system-update "$file"; then
     tmp=$(mktemp "$file.XXXXXXXX")
@@ -21,6 +35,8 @@ if (( EUID != 0 )); then
 fi
 [[ ${1:-} == --inside ]] || die 'Start as your desktop user without sudo.'
 source ./prepare.sh
+exec 9>/run/omarchy-to-arch.lock
+flock -n 9 || die 'Another migration is running.'
 [[ $(uname -m) == x86_64 && $(findmnt -no FSROOT /) == /@ && $(findmnt -no FSTYPE /) == btrfs ]] ||
   die 'Expected the original x86_64 Btrfs root @. Already migrated or unsupported layout.'
 [[ $(findmnt -no FSTYPE -M /boot) == vfat && $(findmnt -no FSROOT -M /home) == /@home ]] || die 'Expected a FAT ESP on /boot and separate @home.'
@@ -55,12 +71,17 @@ if pacman -Q omarchy-hyprland-titlebars; then
   git -C "$work/src" archive HEAD >"$archive"
   rm -rf -- "$work/src"
 fi
-btrfs subvolume snapshot / "$top/@arch-native"
-mount -o subvol=@arch-native /dev/mapper/root "$root"
+# Reserve the bootable name only after the build succeeds.
+staging="@arch-native.staging-$(date +%Y%m%d-%H%M%S)-${work##*.}"
+echo "Building in $staging. If preparation fails, this copy stays available for inspection."
+[[ ! -e $top/$staging && ! -L $top/$staging ]] || die 'Staging name already exists.'
+btrfs subvolume snapshot / "$top/$staging"
+mount -o "subvol=$staging" /dev/mapper/root "$root"
 prepare
 cp "$loader" "$root/root/original-boot/loader.conf"
 image=$root/boot/arch-native
 (( $(df -B1 --output=avail /boot | tail -1) > $(du -sb "$image" | cut -f1) + 128*1024**2 )) || die 'Insufficient ESP space.'
+publish_root
 mkdir /boot/arch-native
 for f in vmlinuz-linux initramfs-linux.img; do
   cp "$image/$f" "/boot/arch-native/$f"

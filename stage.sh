@@ -69,7 +69,13 @@ PRESETS=('default')
 default_image="/boot/arch-native/initramfs-linux.img"
 PRE
 echo 'HOOKS=(base udev keyboard autodetect omarchy-splash microcode modconf omarchy-kms keymap consolefont block encrypt filesystems fsck)' >/etc/mkinitcpio.conf.d/zz-arch.conf
-pacman -Syyu --noconfirm "${targets[@]}"
+# Retry only the download phase. Never replay a partially applied upgrade.
+if ! pacman -Syyuw --noconfirm "${targets[@]}"; then
+  echo "Package download failed. Retrying once in five seconds..." >&2
+  sleep 5
+  pacman -Syyuw --noconfirm "${targets[@]}"
+fi
+pacman -Su --noconfirm "${targets[@]}"
 if [[ -d /run/title-src ]]; then
   cd /run/title-src
   chown -R nobody:nobody .
